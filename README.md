@@ -12,4 +12,6 @@ Arenero de física de partículas en el navegador, con materiales que se comport
 
 Experimentos: Reloj de arena, Columna de densidad, Corriente de densidad, Sal en agua, Castillo de arena y Presa. Vistas: natural, densidad, y sal y humedad.
 
+El dibujo va aparte del motor y se hace en la GPU con WebGL2 (sin WebGL2 se usa un dibujo 2D más sencillo). Si el dispositivo no llega a unos 50 fps, baja sola la resolución del dibujo, nunca la de la física.
+
 Todo está en un único `index.html`, sin compilación; cada push a `main` se despliega solo en GitHub Pages.

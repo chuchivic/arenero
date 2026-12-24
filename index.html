@@ -14,13 +14,14 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--font),system-ui,sans-serif;overflow:hidden}
 button,select,input{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#stage{position:fixed;left:0;top:0;right:0;bottom:0;touch-action:none}
+#stage{position:fixed;left:14px;top:60px;right:334px;bottom:42px;touch-action:none;border-radius:16px;overflow:hidden}
 #stage canvas{display:block;width:100%;height:100%}
-header{position:fixed;left:18px;top:14px;pointer-events:none;max-width:56vw;z-index:2}
-h1{margin:0;font-size:clamp(26px,4vw,42px);line-height:1.05;font-weight:700}
-#stats{margin-top:6px;color:var(--mute);font-size:14px}
+header{position:fixed;left:18px;right:338px;top:12px;height:36px;display:flex;align-items:baseline;gap:16px;pointer-events:none;z-index:2;white-space:nowrap}
+h1{margin:0;font-size:28px;line-height:36px;font-weight:700}
+#stats{color:var(--mute);font-size:14px;line-height:20px;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 #stats b{color:var(--sup);font-weight:500}
-#hint{position:fixed;left:18px;bottom:14px;color:var(--mute);font-size:13px;max-width:52vw;pointer-events:none;margin:0;z-index:2}
+#hint{position:fixed;left:18px;right:338px;bottom:10px;line-height:22px;color:var(--mute);font-size:13px;pointer-events:none;margin:0;z-index:2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sliders{display:grid;gap:8px}
 aside{position:fixed;right:14px;top:14px;bottom:14px;width:310px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:16px;padding:14px 14px 16px;overflow:auto;display:flex;flex-direction:column;gap:14px;z-index:3}
 aside h2{margin:0 0 7px;font-size:13px;font-weight:500;color:var(--mute)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -46,18 +47,21 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 kbd{font:12px var(--font),sans-serif;border:1px solid var(--line);border-radius:5px;padding:0 5px}
 #toggle{display:none;border:0;background:var(--btn);border-radius:10px;min-height:40px;padding:0 14px;cursor:pointer;font-size:14px;width:100%}
 @media (max-width:760px){
-  aside{top:auto;left:0;right:0;bottom:0;width:auto;max-height:58vh;border-radius:18px 18px 0 0;border-width:1px 0 0;padding:10px 12px calc(12px + env(safe-area-inset-bottom));gap:10px}
+  #stage{left:0;right:0;border-radius:0}
+  aside{backdrop-filter:none;-webkit-backdrop-filter:none;background:#08201f;top:auto;left:0;right:0;bottom:0;width:auto;max-height:58vh;border-radius:18px 18px 0 0;border-width:1px 0 0;padding:10px 12px calc(12px + env(safe-area-inset-bottom));gap:10px}
   aside h2,.info{display:none}
   aside.closed>:not(.keep){display:none}
   .chips.keepline{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .chips.keepline button{flex:none}
   #toggle{display:block}
   #hint{display:none}
-  header{left:14px;top:10px;max-width:none;right:14px}
-  h1{font-size:23px}
-  #stats{font-size:13px;margin-top:2px}
+  header{left:14px;top:6px;right:14px;height:46px;display:block}
+  h1{font-size:22px;line-height:27px}
+  #stats{font-size:13px;line-height:19px}
+  .lg{display:none}
 }
-
+@media (min-width:761px) and (max-width:1020px){.lg{display:none}}
+@media (min-width:761px) and (max-height:500px){#stage{bottom:14px}#hint{display:none}}
 #mats button{padding:4px 9px}
 </style>
 </head>
@@ -114,7 +118,7 @@ kbd{font:12px var(--font),sans-serif;border:1px solid var(--line);border-radius:
       <button data-v="humedad">Sal y humedad</button>
     </div>
   </section>
-  <section style="display:grid;gap:8px">
+  <section class="sliders">
     <label class="rng">Tamaño del pincel <output id="brushO"></output><input id="brush" type="range" min="1" max="24" step="1" value="6"></label>
     <label class="rng">Velocidad <output id="speedO"></output><input id="speed" type="range" min="1" max="6" step="1" value="2"></label>
     <label class="rng">Difusión (mezcla de líquidos miscibles) <output id="diffO"></output><input id="diff" type="range" min="0" max="0.06" step="0.002" value="0.012"></label>
@@ -131,12 +135,13 @@ const Shell = {
   // coloca el lienzo en la zona libre (sin panel) y avisa a la app
   layout(onResize, opts = {}) {
     const stage = $('stage'), panel = $('panel');
+    let closedH = 0;
     const fit = () => {
       const W = innerWidth, H = innerHeight, r = panel.getBoundingClientRect(), mob = W <= 760;
-      const top = mob ? (opts.mobTop ?? 58) : 0;
-      stage.style.top = top + 'px';
-      stage.style.right = mob ? '0px' : Math.max(0, W - r.left + 10) + 'px';
-      stage.style.bottom = mob ? Math.max(0, H - r.top) + 'px' : '0px';
+      stage.style.top = mob ? (opts.mobTop ?? 58) + 'px' : '';
+      // en el móvil, el panel abierto se despliega por encima: la escena no cambia de tamaño ni pierde lo que hay arriba
+      if (mob && panel.classList.contains('closed')) closedH = Math.max(0, H - r.top);
+      stage.style.bottom = mob ? closedH + 'px' : '';
       onResize(stage.clientWidth, stage.clientHeight);
     };
     addEventListener('resize', fit);
@@ -580,6 +585,290 @@ class Sand {
 
 </script>
 <script>
+// ---- Dibujo en la GPU (WebGL2): sólo lee el estado del motor, nunca lo cambia ----
+// 1) "campo": cada celda se difumina con sus vecinas y con el fotograma anterior → superficies de líquido lisas
+// 2) "final": a la resolución de la pantalla → granos menores que la celda, líquidos con luz y transparencia, vidrio
+const GLASS = 9, WOOD = 10; // sólo para el dibujo: en el motor son piedra
+const GLView = (() => {
+const VERT = `#version 300 es
+void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+const HEAD = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uCell, uAux, uA, uB, uGlass;
+uniform ivec2 uSize;
+ivec4 cell(ivec2 c){ return ivec4(texelFetch(uCell, clamp(c, ivec2(0), uSize - 1), 0) * 255.0 + 0.5); }
+bool isPowder(int m){ return m == 1 || m == 2; }
+bool isLiquid(int m){ return m >= 3 && m <= 5; }
+`;
+const FIELD = HEAD + `
+uniform float uReset;
+layout(location=0) out vec4 oA; // agua, aceite, miel, sólidos
+layout(location=1) out vec4 oB; // sal·agua, tinte·agua, espuma, piedra o vidrio
+const float G[4] = float[4](0.294, 0.225, 0.098, 0.030), H[4] = float[4](0.40, 0.24, 0.06, 0.0);
+void main(){
+  ivec2 c = ivec2(gl_FragCoord.xy);
+  vec4 a = vec4(0.0), b = vec4(0.0);
+  for (int y = -3; y <= 3; y++) for (int x = -3; x <= 3; x++) {
+    ivec4 v = cell(c + ivec2(x, y)); float w = G[abs(x)] * G[abs(y)];
+    if (v.r == 3) { a.r += w; b.rg += w * vec2(v.ba) / 255.0; }
+    else if (v.r == 4) a.g += w;
+    else if (v.r == 5) a.b += w;
+    else if (v.r > 0) { a.a += w; if (v.r > 5 && v.r != 9) b.a += H[abs(x)] * H[abs(y)]; }
+  }
+  b.b = texelFetch(uAux, c, 0).g;
+  vec4 pa = texelFetch(uA, c, 0), pb = texelFetch(uB, c, 0);
+  // los cambios pequeños (una superficie que tiembla) se suavizan en el tiempo; los grandes pasan enseguida
+  float df = max(max(abs(a.r - pa.r), abs(a.g - pa.g)), max(abs(a.b - pa.b), abs(a.a - pa.a)));
+  float k = max(uReset, clamp(0.12 + 2.0 * max(0.0, df - 0.05), 0.0, 1.0));
+  oA = mix(pa, a, k); oB = vec4(mix(pb.rg, b.rg, k), mix(pb.b, b.b, max(uReset, 0.25)), b.a);
+}`;
+const FINAL = HEAD + `
+uniform vec2 uRes; uniform float uK, uCs, uNg, uTime; uniform int uView; uniform vec4 uHover; uniform vec3 uHoverC;
+out vec4 o;
+uint hash(uint x){ x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; }
+float rnd(uint x){ return float(hash(x) & 0xffffu) / 65535.0; }
+float rnd2(ivec2 c){ return rnd(uint(c.x) * 1973u + uint(c.y) * 9277u + 7u); }
+float noise(vec2 p){ ivec2 i = ivec2(floor(p)); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(rnd2(i), rnd2(i + ivec2(1, 0)), f.x), mix(rnd2(i + ivec2(0, 1)), rnd2(i + ivec2(1, 1)), f.x), f.y); }
+// interpolación bicúbica (B-spline) con cuatro lecturas
+float FR(vec4 v){ return (v.r + v.g + v.b) / max(1.0 - v.a, 0.05); } // parte de líquido, sin contar los sólidos
+vec4 bic(sampler2D t, vec2 p){
+  p -= 0.5; vec2 f = fract(p); p -= f; vec2 g = 1.0 - f;
+  vec2 w0 = g * g * g / 6.0, w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0, w3 = f * f * f / 6.0, w2 = 1.0 - w0 - w1 - w3;
+  vec2 s0 = w0 + w1, s1 = w2 + w3, z = 1.0 / vec2(uSize), a = (p - 0.5 + w1 / s0) * z, b = (p + 1.5 + w3 / s1) * z;
+  return (texture(t, a) * s0.x + texture(t, vec2(b.x, a.y)) * s1.x) * s0.y + (texture(t, vec2(a.x, b.y)) * s0.x + texture(t, b) * s1.x) * s1.y;
+}
+// fondo: pared en penumbra con una lámpara detrás
+vec3 backdrop(vec2 px){
+  vec2 R = uRes / uK, q = px / R; float m = min(R.x, R.y);
+  vec3 c = mix(vec3(0.075, 0.225, 0.250), vec3(0.028, 0.092, 0.108), smoothstep(0.0, 1.0, q.y));
+  float d = length((px - R * vec2(0.42, 0.30)) / m);
+  c += vec3(0.17, 0.235, 0.21) * exp(-d * d * 2.6);
+  c *= 1.0 - 0.35 * smoothstep(0.45, 1.15, length((q - 0.5) * vec2(1.25, 1.1)));
+  return c;
+}
+vec3 ramp(float r){ // mapa de densidad: 0,9 (azul) → 1,0 (verde) → 1,2 (amarillo) → 1,45+ (rojo)
+  float p = clamp((r - 0.88) / 0.6, 0.0, 1.0) * 3.0;
+  vec3 a = vec3(40, 70, 200), b = vec3(40, 190, 160), c = vec3(235, 220, 60), d = vec3(230, 70, 40);
+  return (p < 1.0 ? mix(a, b, p) : p < 2.0 ? mix(b, c, p - 1.0) : mix(c, d, p - 2.0)) / 255.0;
+}
+void main(){
+  vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uK, sz = vec2(uSize);
+  vec2 p = px / uCs, uv = p / sz, one = 1.0 / sz;
+  float L = texture(uAux, uv).r, aa = 0.32 / (uCs * uK);
+  vec3 col = backdrop(px) * (0.62 + 0.38 * L);
+  vec4 A = texture(uA, uv);
+  if (A.r + A.g + A.b + A.a > 0.004) {
+    // celdas vecinas sin difuminar: gotas sueltas y paredes de una sola celda
+    vec2 pb = p - 0.5; ivec2 ib = ivec2(floor(pb)); vec2 fb = pb - floor(pb);
+    float sLiq = 0.0, sHard = 0.0, bestH = 0.0, bestL = 0.0; int hardT = 6, liqT = 3;
+    for (int n = 0; n < 4; n++) {
+      ivec2 d = ivec2(n & 1, n >> 1); int m = cell(ib + d).r;
+      float w = (d.x == 1 ? fb.x : 1.0 - fb.x) * (d.y == 1 ? fb.y : 1.0 - fb.y);
+      if (isLiquid(m)) { sLiq += w; if (w > bestL) { bestL = w; liqT = m; } }
+      else if (m > 5 && m != 9) { sHard += w; if (w > bestH) { bestH = w; hardT = m; } }
+    }
+    vec4 ax = texture(uA, uv + vec2(one.x, 0.0)) , ay = texture(uA, uv + vec2(0.0, one.y));
+    vec4 bx = texture(uA, uv - vec2(one.x, 0.0)) , by = texture(uA, uv - vec2(0.0, one.y));
+
+    // ---------- líquidos ----------
+    vec3 liqTint = vec3(1.0); float liqN = 0.0;
+    if (A.r + A.g + A.b > 0.004) {
+      A = bic(uA, p);
+      float tot = A.r + A.g + A.b, n = tot / max(1.0 - A.a, 0.05);
+      // gotas y chorros finos se ven aunque el difuminado los borre; los bultos de una celda sobre la superficie, no
+      float near = max(n, max(max(FR(ax), FR(bx)), max(FR(ay), FR(by))));
+      float f = max(n - 0.5, (sLiq - 0.5) * (1.0 - smoothstep(0.38, 0.52, near)));
+      float alpha = smoothstep(-aa, aa, f); liqN = n;
+      if (alpha > 0.0) {
+        vec2 gr = vec2(FR(ax) - FR(bx), FR(ay) - FR(by)); // hacia dentro del líquido
+        gr = clamp(gr, -1.0, 1.0);
+        vec3 w = A.rgb * A.rgb * A.rgb;
+        if (tot < 0.25) w += vec3(liqT == 3, liqT == 4, liqT == 5) * 0.02;
+        w /= max(w.r + w.g + w.b, 1e-5);
+        vec4 B = texture(uB, uv); vec2 sd = clamp(B.rg / max(texture(uA, uv).r, 0.02), 0.0, 1.0);
+        float salt = sd.x, dye = min(1.0, sd.y * 1.3) * 0.94, edge = smoothstep(0.02, 0.42, f);
+        // ondas de luz (cáusticas) dentro del agua
+        vec2 c1 = px * vec2(0.030, 0.017) + vec2(uTime * 0.16, uTime * 0.05); c1 += 0.75 * vec2(sin(c1.y * 1.7 + uTime * 0.33), sin(c1.x * 1.9 - uTime * 0.27));
+        float wv = 1.0 - abs(sin(c1.x * 1.35 + 0.8 * sin(c1.y * 1.6))), wh = 1.0 - abs(sin(c1.y * 1.25 - 0.9 * sin(c1.x * 1.3 + 1.7)));
+        float ca = wv * wv * wh + 0.5 * wv * wv * wv;
+        // fondo refractado, teñido por el líquido (absorción) y luz que se dispersa dentro
+        vec3 back = backdrop(px + gr * (34.0 + 40.0 * (w.g + w.b)) + (vec2(wv, wh) - 0.5) * 14.0);
+        vec3 tWat = mix(vec3(0.66, 1.06, 1.18), vec3(0.30, 0.66, 0.88), salt), sWat = mix(vec3(0.045, 0.240, 0.400), vec3(0.018, 0.145, 0.300), salt);
+        tWat = mix(tWat, vec3(1.0, 0.26, 0.62), dye); sWat = mix(sWat, vec3(0.68, 0.10, 0.37), dye);
+        vec3 T = w.r * tWat + w.g * vec3(2.35, 1.12, 0.30) + w.b * vec3(2.30, 0.80, 0.06);
+        vec3 Sc = w.r * sWat + w.g * vec3(0.34, 0.215, 0.02) + w.b * vec3(0.48, 0.225, 0.012);
+        // la luz pierde primero el rojo en el agua, y el azul en el aceite y la miel
+        vec3 ab = w.r * vec3(1.9, 1.0, 0.62) + w.g * vec3(0.45, 0.65, 1.3) + w.b * vec3(0.22, 0.42, 1.5);
+        vec3 Lt = pow(vec3(max(L, 0.03)), ab);
+        vec3 c;
+        if (uView == 1) c = ramp((A.r * (1.0 + 0.2 * salt) + A.g * 0.91 + A.b * 1.42) / max(tot, 0.01)) * (0.75 + 0.25 * L);
+        else {
+          c = back * T * (0.55 + 0.75 * Lt) + Sc * Lt;
+          c += w.r * (1.0 - dye * 0.6) * ca * vec3(0.07, 0.15, 0.16) * L * edge;
+          c += ca * (w.g * vec3(0.13, 0.095, 0.03) + w.b * vec3(0.12, 0.06, 0.008)) * L * edge;
+          if (uView == 2) c = mix(c, vec3(30.0 + 225.0 * salt, 70.0 + 130.0 * salt, 140.0 - 80.0 * salt) / 255.0 * (0.75 + 0.25 * L), w.r);
+        }
+        // menisco: canto fino que recoge la luz por arriba y se oscurece por abajo
+        vec2 nn = -gr / max(length(gr), 0.05);
+        float rim = (1.0 - smoothstep(0.03, 0.30, f)) * min(1.0, length(gr) * 3.0), up = dot(nn, vec2(-0.35, -0.94));
+        c *= 1.0 - 0.28 * rim * smoothstep(0.1, -0.8, up);
+        c += (w.r * vec3(0.38, 0.52, 0.56) + w.g * vec3(0.55, 0.48, 0.28) + w.b * vec3(0.58, 0.40, 0.16)) * (uView == 0 ? 1.0 : 0.3) * rim * smoothstep(0.1, 0.95, up) * (0.35 + 0.65 * L);
+        // brillo de la capa que hay justo debajo de la superficie, más ancho en aceite y miel
+        if (uView == 0) c += Sc * (1.0 - smoothstep(0.1, 0.5, f)) * (0.15 + 0.75 * (w.g + w.b));
+        // línea tenue donde se tocan dos líquidos que no se mezclan
+        float mx = max(w.r, max(w.g, w.b)); c *= 1.0 + 0.16 * (1.0 - smoothstep(0.5, 0.85, mx));
+        if (uView == 0) c = mix(c, vec3(0.90, 0.97, 1.0) * (0.55 + 0.45 * L), min(0.75, B.b * w.r * (0.6 + 0.6 * rnd2(ivec2(px)))));
+        col = mix(col, c, alpha); liqTint = mix(vec3(1.0), T, 0.22);
+      }
+    }
+
+    // ---------- arena y sal: cada celda se reparte en granos más finos ----------
+    if (A.a > 0.004) {
+      vec2 gi = floor(p * uNg), q = (gi + 0.5) / uNg; ivec2 iq = ivec2(floor(q)); vec2 fq = q - floor(q) - 0.5;
+      float pw = 0.0, hw = 0.0, best = 0.0; ivec4 bc = cell(iq); ivec2 bi = iq;
+      if (A.a > 0.985 && isPowder(bc.r)) pw = 1.0; // interior de la pila: basta con su celda
+      else {
+        vec2 q0 = 0.5 * (0.5 - fq) * (0.5 - fq), q2 = 0.5 * (0.5 + fq) * (0.5 + fq), q1 = 1.0 - q0 - q2;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+          ivec4 v = cell(iq + ivec2(x, y)); float w = (x < 0 ? q0.x : x > 0 ? q2.x : q1.x) * (y < 0 ? q0.y : y > 0 ? q2.y : q1.y);
+          if (isPowder(v.r)) { pw += w; if (w > best) { best = w; bc = v; bi = iq + ivec2(x, y); } } else if (v.r > 5) hw += w;
+        }
+      }
+      if (pw > 0.0) {
+        // el dibujo de los granos viaja con la celda: va ligado a su semilla, no a la pantalla
+        ivec2 sub = ivec2(gi) - bi * int(uNg);
+        uint sd = uint(bc.g) * 4099u + uint(sub.x + 8) * 67u + uint(sub.y + 8) * 1031u + uint(bc.r);
+        float r1 = rnd(sd), r2 = rnd(sd + 77777u), cellTone = rnd(uint(bc.g) + 311u);
+        if (pw / max(1.0 - hw, 0.02) > 0.46 + (r1 - 0.5) * 0.30) {
+          vec2 gs = vec2(ax.a - bx.a, ay.a - by.a); // relieve amplio de la pila
+          float lit = clamp(1.0 + dot(gs, vec2(0.22, 0.50)), 0.62, 1.45) * (0.60 + 0.40 * sqrt(L)), wet = min(1.0, float(bc.b) / 255.0 * 1.3), k = float(bc.b) / 255.0;
+          vec3 c;
+          if (bc.r == 1) {
+            c = mix(vec3(0.905, 0.735, 0.430), vec3(0.500, 0.355, 0.170), wet);
+            c *= 0.80 + 0.34 * r1 + 0.10 * (cellTone - 0.5);
+            if (r2 < 0.09) c *= vec3(0.66, 0.60, 0.56); else if (r2 > 0.955) c = mix(c, vec3(1.0, 0.95, 0.82), 0.55); else if (r2 > 0.80) c *= vec3(1.05, 0.93, 0.80);
+            if (uView == 1) c = vec3(0.56 + 0.06 * r1); else if (uView == 2) c = vec3(40.0 + 200.0 * k, 60.0 + 120.0 * k, 20.0 + 230.0 * k) / 255.0 * (0.9 + 0.2 * r1);
+          } else {
+            c = vec3(0.86, 0.88, 0.90) * (0.86 + 0.18 * r1); if (r2 > 0.86) c = vec3(1.08);
+          }
+          c *= lit;
+          if (uView == 0) c *= mix(vec3(1.0), liqTint, smoothstep(0.35, 0.65, liqN));
+          col = c;
+        }
+      }
+    }
+
+    // ---------- piedra, vidrio, madera, grifo y desagüe ----------
+    float hb = texture(uB, uv).a;
+    if (hb > 0.004 || sHard > 0.0) {
+      float h = bic(uB, p).a, f = max(h - 0.5, (sHard - 0.5) * (1.0 - smoothstep(0.30, 0.46, h))), alpha = smoothstep(-aa, aa, f);
+      if (alpha > 0.0) {
+        vec2 gh = vec2(texture(uB, uv + vec2(one.x, 0.0)).a - texture(uB, uv - vec2(one.x, 0.0)).a, texture(uB, uv + vec2(0.0, one.y)).a - texture(uB, uv - vec2(0.0, one.y)).a);
+        float up = dot(gh, vec2(0.45, 0.89)), rim = 1.0 - smoothstep(0.02, 0.26, f);
+        vec3 c;
+        if (hardT == 10) {
+          float gn = noise(vec2(px.x * 0.035, px.y * 0.9)) * 0.6 + noise(vec2(px.x * 0.12, px.y * 2.1)) * 0.4;
+          c = mix(vec3(0.235, 0.140, 0.080), vec3(0.440, 0.285, 0.170), gn) * (1.0 + 1.1 * up); c += vec3(0.30, 0.20, 0.12) * rim * smoothstep(0.1, 0.6, up);
+        } else if (hardT == 7) { c = vec3(1.0, 0.42, 0.29) * (1.0 + 0.6 * up); }
+        else if (hardT == 8) { c = vec3(0.075) + 0.22 * rim; }
+        else {
+          float gn = noise(px * 0.11) * 0.5 + noise(px * 0.33) * 0.3 + rnd2(ivec2(px)) * 0.2;
+          c = vec3(0.52, 0.565, 0.55) * (0.70 + 0.5 * gn) * (1.0 + 0.95 * up) * (0.68 + 0.32 * L);
+        }
+        col = mix(col, c, alpha);
+      }
+    }
+  }
+  // ---------- vidrio del reloj: el eje suavizado de cada pared, fila a fila ----------
+  int gy = int(floor(p.y - 0.5));
+  #define GROW(r) texelFetch(uGlass, ivec2(0, clamp(r, 0, uSize.y - 1)), 0)
+  vec4 g0 = GROW(gy), g1 = GROW(gy + 1);
+  if (g0.x >= 0.0 || g1.x >= 0.0) {
+    if (g0.x < 0.0) g0 = g1; if (g1.x < 0.0) g1 = g0;
+    vec4 g = mix(g0, g1, fract(p.y - 0.5));
+    float mid = (g.x + g.y) * 0.5, half_ = (g.y - g.x) * 0.5, x = p.x - mid, sg = x < 0.0 ? -1.0 : 1.0;
+    float d = (abs(x) - half_) * g.w * uCs, hw = 1.45 * uCs * g.w; // distancia al eje de la pared, en px (negativa por dentro)
+    float u = x / max(half_, 0.01), ins = smoothstep(0.0, -1.5, d) * g.z, pxl = 0.6 / uK;
+    // reflejos por delante de lo que hay dentro
+    float s = smoothstep(-0.88, -0.76, u) * (1.0 - smoothstep(-0.70, -0.55, u)) * 0.095 + smoothstep(0.74, 0.84, u) * (1.0 - smoothstep(0.86, 0.94, u)) * 0.05 + 0.014;
+    col = mix(col, vec3(0.85, 0.97, 0.98), s * ins); col *= 1.0 - 0.14 * ins * smoothstep(0.70, 1.0, abs(u));
+    float alpha = (1.0 - smoothstep(hw - pxl, hw + pxl, abs(d)));
+    if (alpha > 0.0) {
+      // ¿sigue ahí la pared, o la han borrado?
+      ivec2 gc = ivec2(floor(vec2(mid + sg * half_, p.y))); int ok = 0;
+      for (int k = -1; k <= 1; k++) if (cell(gc + ivec2(k, 0)).r == 9) ok++;
+      float t = d / hw, e = abs(t); // -1 canto interior, 1 canto exterior
+      vec3 c = backdrop(px + vec2(sg * t * 30.0, t * 14.0)) * vec3(0.86, 1.04, 1.04) + vec3(0.03, 0.055, 0.055);
+      c += vec3(0.46, 0.58, 0.58) * smoothstep(0.50, 0.98, e) * (t * sg < 0.0 ? 0.85 : 0.50);          // cantos
+      c *= 1.0 - 0.30 * smoothstep(0.25, 0.45, e) * (1.0 - smoothstep(0.45, 0.70, e));                 // sombra junto al canto
+      c += vec3(0.80, 0.92, 0.92) * (1.0 - smoothstep(0.0, 0.26, abs(t + 0.12 * sg))) * (sg < 0.0 ? 0.50 : 0.22); // reflejo
+      col = mix(col, c, ok > 0 ? alpha : 0.0);
+    }
+  }
+  if (uHover.w > 0.0) { float d = abs(length(px - uHover.xy) - uHover.z); col = mix(col, uHoverC, 0.75 * (1.0 - smoothstep(0.5, 1.4, d))); }
+  col += (rnd2(ivec2(gl_FragCoord.xy)) - 0.5) / 200.0; // rompe las bandas de los degradados
+  o = vec4(col, 1.0);
+}`;
+return class {
+  constructor(cv) {
+    const gl = this.gl = cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false });
+    if (!gl) throw new Error('sin WebGL2');
+    this.cv = cv; this.w = this.h = 0;
+    this.setup();
+    cv.addEventListener('webglcontextlost', e => e.preventDefault());
+    cv.addEventListener('webglcontextrestored', () => { const { w, h } = this; this.setup(); this.w = 0; this.grid(w, h); });
+  }
+  setup() {
+    this.field = this.program(FIELD); this.final = this.program(FINAL);
+    this.gl.bindVertexArray(this.gl.createVertexArray());
+    this.tex = null; this.fresh = true; this.glassDirty = true;
+  }
+  program(src) {
+    const gl = this.gl, p = gl.createProgram();
+    for (const [type, s] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, src]]) { const sh = gl.createShader(type); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(sh)); gl.attachShader(p, sh); }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p));
+    const u = {}; for (const n of ['uCell', 'uAux', 'uA', 'uB', 'uGlass', 'uSize', 'uReset', 'uRes', 'uK', 'uCs', 'uNg', 'uTime', 'uView', 'uHover', 'uHoverC']) u[n] = gl.getUniformLocation(p, n);
+    gl.useProgram(p); ['uCell', 'uAux', 'uA', 'uB', 'uGlass'].forEach((n, i) => gl.uniform1i(u[n], i));
+    return { p, u };
+  }
+  // texturas del tamaño de la rejilla
+  grid(w, h) {
+    if (this.w == w && this.h == h) return;
+    const gl = this.gl; this.w = w; this.h = h; this.fresh = true; this.glassDirty = true;
+    if (this.tex) { Object.values(this.tex).forEach(t => gl.deleteTexture(t)); this.fbo.forEach(f => gl.deleteFramebuffer(f)); }
+    const mk = (fmt, filter, W = w) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, W, h); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
+    const T = this.tex = { cell: mk(gl.RGBA8, gl.NEAREST), aux: mk(gl.RG8, gl.LINEAR), glass: mk(gl.RGBA32F, gl.NEAREST, 1), a0: mk(gl.RGBA8, gl.LINEAR), b0: mk(gl.RGBA8, gl.LINEAR), a1: mk(gl.RGBA8, gl.LINEAR), b1: mk(gl.RGBA8, gl.LINEAR) };
+    this.fbo = [[T.a0, T.b0], [T.a1, T.b1]].map(([a, b]) => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, a, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, b, 0); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); return f; });
+    this.cur = 0;
+  }
+  bind(unit, t) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); }
+  draw(d) {
+    const gl = this.gl, { w, h, tex: T } = this;
+    if (gl.isContextLost()) return;
+    const up = (unit, t, fmt, data) => { this.bind(unit, t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, fmt, gl.UNSIGNED_BYTE, data); };
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    up(0, T.cell, gl.RGBA, d.cells); up(1, T.aux, gl.RG, d.aux);
+    this.bind(4, T.glass);
+    if (d.glassDirty || this.glassDirty) { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, h, gl.RGBA, gl.FLOAT, d.glassRows); this.glassDirty = false; }
+    const prev = this.cur, next = this.cur = 1 - prev;
+    let { p, u } = this.field;
+    gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo[next]); gl.viewport(0, 0, w, h);
+    this.bind(2, prev ? T.a1 : T.a0); this.bind(3, prev ? T.b1 : T.b0);
+    gl.uniform2i(u.uSize, w, h); gl.uniform1f(u.uReset, this.fresh || d.reset ? 1 : 0); this.fresh = false;
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    ({ p, u } = this.final);
+    gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.cv.width, this.cv.height);
+    this.bind(2, next ? T.a1 : T.a0); this.bind(3, next ? T.b1 : T.b0);
+    gl.uniform2i(u.uSize, w, h); gl.uniform2f(u.uRes, this.cv.width, this.cv.height); gl.uniform1f(u.uK, d.k); gl.uniform1f(u.uCs, d.cs); gl.uniform1f(u.uNg, d.cs > 4 ? 3 : d.cs);
+    gl.uniform1f(u.uTime, d.time); gl.uniform1i(u.uView, d.view); gl.uniform4fv(u.uHover, d.hover); gl.uniform3fv(u.uHoverC, d.hoverC);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+};
+})();
+</script>
+<script>
 {
 const S = { mat: 1, flow: 1, scene: 'reloj', view: 'natural', brush: 6, speed: 2, diff: 0.012, cell: 3, paused: false };
 const INFO = {
@@ -605,7 +894,9 @@ const SCENE = {
   vacio: 'Lienzo vacío para tus propios experimentos.'
 };
 const ARROW = ['↓', '←', '↑', '→'];
-const stage = $('stage'), cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+const stage = $('stage');
+let cv = document.createElement('canvas'), view = null, ctx = null;
+try { view = new GLView(cv); } catch (e) { console.warn('Dibujo 2D de respaldo:', e.message); cv = document.createElement('canvas'); ctx = cv.getContext('2d'); }
 stage.appendChild(cv);
 const off = document.createElement('canvas'), octx = off.getContext('2d');
 let sim, img, px, cs = 3, cssW = 0, cssH = 0, EMPTYROW;
@@ -632,6 +923,7 @@ function build(w, h) {
   off.width = offL.width = w; off.height = offL.height = h;
   img = octx.createImageData(w, h); px = new Uint32Array(img.data.buffer);
   imgL = lctx.createImageData(w, h); pxL = new Uint32Array(imgL.data.buffer);
+  if (view) { buildView(w, h, old); if (!old) markGlass(); }
 }
 // fondo: degradado profundo con viñeta, dibujado una vez por tamaño
 function makeBg() {
@@ -643,22 +935,117 @@ function makeBg() {
   rad.addColorStop(0, 'rgba(120,200,200,0.10)'); rad.addColorStop(1, 'rgba(0,0,0,0.35)');
   g.fillStyle = rad; g.fillRect(0, 0, W, H);
 }
+function sizeCanvas() {
+  const d = Math.min(Shell.dpr(2), Math.sqrt(3.2e6 / (cssW * cssH))) * quality;
+  cv.width = Math.round(cssW * d); cv.height = Math.round(cssH * d); if (!view) makeBg();
+}
 function resize(W, H) {
   if (!W || !H) return;
   cssW = W; cssH = H;
-  const d = Shell.dpr(2);
-  cv.width = Math.round(W * d); cv.height = Math.round(H * d); makeBg();
+  sizeCanvas();
   cs = S.cell; while ((W / cs) * (H / cs) > 120000) cs++;
   const w = Math.max(20, Math.floor(W / cs)), h = Math.max(20, Math.floor(H / cs));
   if (!sim || sim.w != w || sim.h != h) build(w, h);
 }
 
-// ---------- dibujo ----------
+// ---------- estado que se manda a la GPU ----------
+let glass, glassRows, glassDirty = true, cells, cells32, aux, light, lightRow, reset = true;
+function buildView(w, h, old) {
+  const g = glass, gr = glassRows, n = w * h;
+  glass = new Uint8Array(n); glassRows = new Float32Array(h * 4); cells32 = new Uint32Array(n); cells = new Uint8Array(cells32.buffer);
+  aux = new Uint8Array(n * 2); light = new Float32Array(n); lightRow = new Float32Array(w); reset = true;
+  // el vidrio se conserva al cambiar de tamaño, alineado igual que Sand.copyFrom
+  if (old && g) for (let y = 0; y < old.h; y++) { const ny = y + h - old.h; if (ny >= 0 && ny < h) { glassRows.set(gr.subarray(y * 4, y * 4 + 4), ny * 4); for (let x = 0; x < Math.min(old.w, w); x++) glass[x + ny * w] = g[x + y * old.w]; } }
+  if (!old || !g) glassRows.fill(-1); else for (let y = 0; y < h - old.h; y++) glassRows[y * 4] = glassRows[y * 4 + 1] = -1;
+  checkGlass(); view.grid(w, h);
+}
+// en el reloj, las paredes de piedra se dibujan como vidrio y las dos tapas (tramos largos) como madera
+function markGlass() {
+  if (!view) return;
+  const { w, h, t } = sim; glass.fill(0); reset = true;
+  if (S.scene == 'reloj') for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (t[x + y * w] != STONE) continue;
+    let e = x; while (e < w && t[e + y * w] == STONE) e++;
+    glass.fill(e - x > 8 ? WOOD : GLASS, x + y * w, e + y * w); x = e;
+  }
+  makeGlass();
+}
+// por fila: eje de la pared izquierda y derecha (suavizado, sin los escalones de las celdas), si siguen las dos, y el coseno de su inclinación
+function makeGlass() {
+  const { w, h } = sim, L = new Float32Array(h).fill(-1), R = new Float32Array(h).fill(-1), mid = w / 2; 
+  for (let y = 0; y < h; y++) {
+    let a = 0, n = 0, b = 0, m = 0;
+    for (let x = 0; x < w; x++) if (glass[x + y * w] == GLASS) { if (x < mid) { a += x + 0.5; n++; } else { b += x + 0.5; m++; } }
+    if (n) L[y] = a / n; if (m) R[y] = b / m;
+  }
+  const avg = (A, y) => { let s = 0, n = 0; for (let d = -4; d <= 4; d++) { const k = y + d, o = y - d; if (k >= 0 && k < h && o >= 0 && o < h && A[k] >= 0 && A[o] >= 0) { s += A[k]; n++; } } return n ? s / n : -1; };
+  for (let y = 0; y < h; y++) { const l = avg(L, y), r = avg(R, y), ok = l >= 0 && r >= 0; glassRows.set([ok ? l : -1, ok ? r : -1, 0, 1], y * 4); }
+  for (let y = 1; y < h - 1; y++) if (glassRows[y * 4 - 4] >= 0 && glassRows[y * 4 + 4] >= 0) glassRows[y * 4 + 3] = 1 / Math.hypot(1, (glassRows[y * 4 + 4] - glassRows[y * 4 - 4]) / 2);
+  checkGlass();
+}
+// los reflejos sólo salen en las filas que conservan las dos paredes
+function checkGlass() {
+  const { w, h } = sim, mid = w / 2; glassDirty = true;
+  for (let y = 0; y < h; y++) {
+    let l = 0, r = 0;
+    for (let x = 0; x < w; x++) if (glass[x + y * w] == GLASS) { if (x < mid) l = 1; else r = 1; }
+    glassRows[y * 4 + 2] = l & r;
+  }
+}
+// luz que deja pasar una celda de 3 px de cada material: vacío, arena, sal, agua, aceite, miel, piedra, grifo, desagüe, vidrio, madera
+const PASS = [1, 0.93, 0.955, 0.9945, 0.991, 0.987, 0.90, 0.92, 0.90, 0.985, 0.95];
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function renderGL() {
+  const { w, h, t, s, c1, c2, va, vs, P } = sim, tr = PASS.map(v => Math.pow(v, cs / 3)), fill = 0.012 * cs / 3;
+  let grains = 0, liquid = 0, broken = false, i = 0;
+  lightRow.fill(1);
+  for (let y = 0; y < h; y++) {
+    let left = 1, here = lightRow[0];
+    for (let x = 0; x < w; x++, i++) {
+      let m = t[i], foam = 0;
+      if (glass[i]) { if (m == STONE) m = glass[i]; else { glass[i] = 0; broken = true; } }
+      cells32[i] = m == EMPTY ? 0 : m | s[i] << 8 | (c1[i] * 255) << 16 | (c2[i] * 255) << 24;
+      if (m == SAND || m == SALT) grains++;
+      else if (m >= WATER && m <= HONEY) {
+        liquid++;
+        // espuma donde el agua corre o cae deprisa
+        if (m == WATER && P[i] < 12) { const sp = Math.abs(vs[i]) + va[i]; if (sp > 2.4) foam = Math.min(0.6, (sp - 2.4) * 0.2) * 255; }
+      }
+      // la luz baja fila a fila desde arriba a la izquierda, se ensancha y pierde fuerza según el material
+      const right = x + 1 < w ? lightRow[x + 1] : 1;
+      let l = left * 0.34 + here * 0.44 + right * 0.22;
+      if (m == EMPTY) l += (1 - l) * fill; else l *= tr[m];
+      left = here; here = right; lightRow[x] = l;
+      const q = light[i] = reset ? l : light[i] + (l - light[i]) * 0.2;
+      aux[i * 2] = q * 255; aux[i * 2 + 1] = foam;
+    }
+  }
+  if (broken) checkGlass();
+  const er = S.mat == 0 || erase;
+  view.draw({ cells, aux, glassRows, glassDirty, reset, cs, k: cv.width / cssW, time: calm.matches ? 0 : performance.now() / 1000 % 3600, view: S.view == 'densidad' ? 1 : S.view == 'humedad' ? 2 : 0,
+    hover: hover ? [hover.x, hover.y, Math.max(1, S.brush) * cs, 1] : [0, 0, 0, 0], hoverC: er ? [1, 1, 1] : [1, 0.42, 0.29] });
+  glassDirty = reset = false;
+  return [grains, liquid];
+}
+// si la GPU no llega a ~50 fps se baja la resolución del dibujo (nunca la de la física); si no sirve de nada, se deshace
+let quality = 1, qPrev = null, qWarm = 90, qBad = 0, qn = 0, qt = 0, qjs = 0, qStop = false;
+function tune(dt, js) {
+  if (!view || qStop || dt > 250) return;
+  if (qWarm > 0) { qWarm--; return; } // arranque y cambios de tamaño no cuentan
+  qt += dt; qjs += js;
+  if (++qn < 60) return;
+  const ms = qt / qn, cpu = qjs / qn; qn = qt = qjs = 0;
+  if (qPrev && ms > qPrev.ms * 0.93) { quality = qPrev.q; qStop = true; sizeCanvas(); return; }
+  if (ms > 20 && cpu < ms * 0.6 && quality > 0.5) { if (!qPrev && ++qBad < 2) return; qPrev = { q: quality, ms }; quality = Math.max(0.5, quality * 0.8); sizeCanvas(); }
+  else { qPrev = null; qBad = 0; }
+}
+
+// ---------- dibujo de respaldo (sin WebGL2) ----------
 // dos capas: líquidos (suavizados, con profundidad, superficie brillante y espuma) y granos/piedra (nítidos, con relieve)
 const packA = (r, g, b, a) => (a << 24) | (Math.max(0, Math.min(255, b | 0)) << 16) | (Math.max(0, Math.min(255, g | 0)) << 8) | Math.max(0, Math.min(255, r | 0));
 const L = { fresh: rgb('#3aa6ec'), brine: rgb('#155a8c'), dye: rgb('#e0408f'), oil: rgb('#f2cc55'), honey: rgb('#c4670c'), foam: [235, 248, 255] };
-function render() {
-  const { w, h, t, s, c1, c2, va, vs, P } = sim, view = S.view, N = t.length;
+function render2D() {
+  const { w, h, t, s, c1, c2, va, vs, P } = sim, look = S.view, N = t.length;
   const [gx, gy] = GDIR[sim.g], up = -(gx + gy * w), sideL = -(-gy + gx * w) ; // vecino "arriba" y "a la izquierda" respecto a la gravedad
   const time = performance.now() / 1000;
   let grains = 0, liquid = 0;
@@ -672,10 +1059,10 @@ function render() {
       if (kind == 2) {
         liquid++; px[i] = 0;
         let r, g, b;
-        if (view == 'densidad') { const c = DLUT[Math.max(0, Math.min(255, (((m == WATER ? 1 + 0.2 * c1[i] : RHO[m]) - 0.88) / 0.6 * 255) | 0))]; r = c & 255; g = (c >> 8) & 255; b = (c >> 16) & 255; }
+        if (look == 'densidad') { const c = DLUT[Math.max(0, Math.min(255, (((m == WATER ? 1 + 0.2 * c1[i] : RHO[m]) - 0.88) / 0.6 * 255) | 0))]; r = c & 255; g = (c >> 8) & 255; b = (c >> 16) & 255; }
         else if (m == WATER) {
-          const sa = view == 'humedad' ? 0 : c1[i], dy = view == 'humedad' ? 0 : Math.min(1, c2[i] * 1.3) * 0.92;
-          if (view == 'humedad') { const k = c1[i]; r = 30 + 225 * k; g = 70 + 130 * k; b = 140 - 80 * k; }
+          const sa = look == 'humedad' ? 0 : c1[i], dy = look == 'humedad' ? 0 : Math.min(1, c2[i] * 1.3) * 0.92;
+          if (look == 'humedad') { const k = c1[i]; r = 30 + 225 * k; g = 70 + 130 * k; b = 140 - 80 * k; }
           else {
             r = L.fresh[0] + (L.brine[0] - L.fresh[0]) * sa; g = L.fresh[1] + (L.brine[1] - L.fresh[1]) * sa; b = L.fresh[2] + (L.brine[2] - L.fresh[2]) * sa;
             r += (L.dye[0] - r) * dy; g += (L.dye[1] - g) * dy; b += (L.dye[2] - b) * dy;
@@ -703,8 +1090,8 @@ function render() {
       let r, g, b;
       if (m == SAND) {
         grains++;
-        if (view == 'humedad') { const k = c1[i]; r = 40 + 200 * k; g = 60 + 120 * k; b = 230 * k + 20; }
-        else if (view == 'densidad') { r = g = b = 150; }
+        if (look == 'humedad') { const k = c1[i]; r = 40 + 200 * k; g = 60 + 120 * k; b = 230 * k + 20; }
+        else if (look == 'densidad') { r = g = b = 150; }
         else { const k = Math.min(1, c1[i] * 1.3); r = C.dry[0] + (C.wet[0] - C.dry[0]) * k; g = C.dry[1] + (C.wet[1] - C.dry[1]) * k; b = C.dry[2] + (C.wet[2] - C.dry[2]) * k; }
         // cada grano con su tono: unos más claros, otros más rojizos
         const j = s[i]; if (j < 26) { r *= 0.82; g *= 0.8; b *= 0.78; } else if (j > 236) { r *= 1.12; g *= 1.1; b *= 1.05; } else if (j % 7 == 0) { r *= 1.04; g *= 0.95; b *= 0.85; }
@@ -745,7 +1132,7 @@ function paint(cx, cy) {
     const x = cx + dx, y = cy + dy;
     if (x < 0 || y < 0 || x >= sim.w || y >= sim.h) continue;
     if (m == BR.ERASE) { sim.place(x, y, 0); continue; }
-    if (m == BR.STONE) { sim.place(x, y, m, true); continue; }
+    if (m == BR.STONE) { sim.place(x, y, m, true); if (view && glass[x + y * sim.w]) { glass[x + y * sim.w] = 0; checkGlass(); } continue; }
     if (m == BR.TAP || m == BR.DRAIN) { if (dx * dx + dy * dy <= 2) sim.place(x, y, m, true); continue; }
     if (Math.random() < (m <= 2 ? 0.45 : 0.6)) sim.place(x, y, m);
   }
@@ -768,8 +1155,8 @@ setInterval(() => { if (drawing && last && S.mat != BR.STONE && S.mat != BR.TAP 
 // ---------- panel ----------
 const setMat = Shell.pick('mats', 'm', String(S.mat), v => chooseMat(+v));
 function chooseMat(m) { S.mat = m; if (m >= 1 && m <= 7) S.flow = m; setMat(String(m)); $('matInfo').textContent = INFO[m]; snap(); }
-const setScene = Shell.pick('scenes', 's', S.scene, v => loadScene(v));
-function loadScene(v) { if (!SCENE[v]) v = 'reloj'; S.scene = v; if (v == 'vacio') { sim.clear(); sim.dam = null; sim.stopTaps = 0; } else sim.scene(v); setScene(v); $('sceneInfo').textContent = SCENE[v]; snap(); }
+const setScene = Shell.pick('scenes', 's', S.scene, v => { loadScene(v); if (innerWidth <= 760 && !$('panel').classList.contains('closed')) $('toggle').click(); });
+function loadScene(v) { if (!SCENE[v]) v = 'reloj'; S.scene = v; if (v == 'vacio') { sim.clear(); sim.dam = null; sim.stopTaps = 0; } else sim.scene(v); markGlass(); setScene(v); $('sceneInfo').textContent = SCENE[v]; snap(); }
 const setView = Shell.pick('views', 'v', S.view, v => { S.view = v; snap(); });
 function gravity(d) { sim.setGravity(sim.g + d); }
 $('flip').addEventListener('click', () => gravity(2));
@@ -794,12 +1181,15 @@ addEventListener('keydown', e => {
 function snap() { const { mat, flow, scene, view, brush, speed, diff, cell } = S; Shell.snap(() => ({ v: 2, mat, flow, scene, view, brush, speed, diff, cell })); }
 
 // ---------- bucle ----------
-function frame() {
+let lastT = 0;
+function frame(now) {
   requestAnimationFrame(frame);
   if (!sim) return;
+  const t0 = performance.now(), dt = now - lastT; lastT = now;
   if (!S.paused) for (let i = 0; i < S.speed; i++) sim.step();
-  const [g, l] = render();
-  Shell.fps(f => `<b>${g.toLocaleString('es-ES')}</b> granos · <b>${l.toLocaleString('es-ES')}</b> celdas de líquido · gravedad ${ARROW[sim.g]} · ${f} fps`);
+  const [g, l] = view ? renderGL() : render2D();
+  tune(dt, performance.now() - t0);
+  Shell.fps(f => `<b>${g.toLocaleString('es-ES')}</b> granos · <b>${l.toLocaleString('es-ES')}</b> <span class="lg">celdas de </span>líquido · <span class="lg">gravedad </span>${ARROW[sim.g]} · ${f} fps`);
 }
 Shell.start(d => {
   if (d.v == 2) { for (const k of ['mat', 'flow', 'brush', 'speed', 'diff', 'cell']) if (typeof d[k] == 'number') S[k] = d[k]; if (d.view) S.view = d.view; }
