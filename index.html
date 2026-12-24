@@ -916,8 +916,9 @@ const DLUT = new Uint32Array(256); for (let i = 0; i < 256; i++) { const c = den
 
 const offL = document.createElement('canvas'), lctx = offL.getContext('2d');
 let imgL, pxL, bg = null;
+let touched = false, sceneArea = 1; // ¿ha pintado o girado algo el usuario? · celdas que había al montar la escena
 function build(w, h) {
-  const old = sim;
+  const old = sim; if (!old) { sceneArea = w * h; touched = false; }
   sim = new Sand(w, h); sim.diff = S.diff;
   if (old) sim.copyFrom(old); else sim.scene(S.scene);
   off.width = offL.width = w; off.height = offL.height = h;
@@ -945,7 +946,10 @@ function resize(W, H) {
   sizeCanvas();
   cs = S.cell; while ((W / cs) * (H / cs) > 120000) cs++;
   const w = Math.max(20, Math.floor(W / cs)), h = Math.max(20, Math.floor(H / cs));
-  if (!sim || sim.w != w || sim.h != h) build(w, h);
+  if (sim && sim.w == w && sim.h == h) return;
+  // si el hueco cambia mucho y nadie ha tocado la escena, se monta otra vez a su medida; si no, se conserva lo que hay
+  if (sim && !touched && Math.abs(w * h / sceneArea - 1) > 0.25) sim = null;
+  build(w, h);
 }
 
 // ---------- estado que se manda a la GPU ----------
@@ -961,7 +965,7 @@ function buildView(w, h, old) {
 }
 // en el reloj, las paredes de piedra se dibujan como vidrio y las dos tapas (tramos largos) como madera
 function markGlass() {
-  if (!view) return;
+  if (!view || !sim) return;
   const { w, h, t } = sim; glass.fill(0); reset = true;
   if (S.scene == 'reloj') for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (t[x + y * w] != STONE) continue;
@@ -1139,6 +1143,8 @@ function paint(cx, cy) {
 }
 function cellAt(ev) { const r = cv.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; }
 function stroke(p) {
+  if (!sim) return;
+  touched = true;
   const a = last || p, n = Math.max(1, Math.ceil(Math.hypot(p.x - a.x, p.y - a.y) / (cs * Math.max(1, S.brush * 0.5))));
   for (let i = 1; i <= n; i++) paint(Math.floor((a.x + (p.x - a.x) * i / n) / cs), Math.floor((a.y + (p.y - a.y) * i / n) / cs));
   last = p;
@@ -1156,9 +1162,9 @@ setInterval(() => { if (drawing && last && S.mat != BR.STONE && S.mat != BR.TAP 
 const setMat = Shell.pick('mats', 'm', String(S.mat), v => chooseMat(+v));
 function chooseMat(m) { S.mat = m; if (m >= 1 && m <= 7) S.flow = m; setMat(String(m)); $('matInfo').textContent = INFO[m]; snap(); }
 const setScene = Shell.pick('scenes', 's', S.scene, v => { loadScene(v); if (innerWidth <= 760 && !$('panel').classList.contains('closed')) $('toggle').click(); });
-function loadScene(v) { if (!SCENE[v]) v = 'reloj'; S.scene = v; if (v == 'vacio') { sim.clear(); sim.dam = null; sim.stopTaps = 0; } else sim.scene(v); markGlass(); setScene(v); $('sceneInfo').textContent = SCENE[v]; snap(); }
+function loadScene(v) { if (!SCENE[v]) v = 'reloj'; S.scene = v; if (sim) { sceneArea = sim.w * sim.h; touched = false; } if (!sim) {} else if (v == 'vacio') { sim.clear(); sim.dam = null; sim.stopTaps = 0; } else sim.scene(v); markGlass(); setScene(v); $('sceneInfo').textContent = SCENE[v]; snap(); }
 const setView = Shell.pick('views', 'v', S.view, v => { S.view = v; snap(); });
-function gravity(d) { sim.setGravity(sim.g + d); }
+function gravity(d) { if (!sim) return; touched = true; sim.setGravity(sim.g + d); }
 $('flip').addEventListener('click', () => gravity(2));
 $('rot').addEventListener('click', () => gravity(1));
 function togglePause() { S.paused = !S.paused; $('pause').textContent = S.paused ? 'Seguir' : 'Pausa'; }
